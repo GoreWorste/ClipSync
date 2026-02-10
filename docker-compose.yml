@@ -1,0 +1,30 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: clipsync-db
+    environment:
+      POSTGRES_USER: clipsync
+      POSTGRES_PASSWORD: clipsync
+      POSTGRES_DB: clipsync
+    volumes:
+      - clipsync_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clipsync -d clipsync"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  server:
+    build: .
+    container_name: clipsync-server
+    ports:
+      - "8000:8000"
+    environment:
+      CLIPSYNC_SERVER_DATABASE_URL: postgresql+asyncpg://clipsync:clipsync@postgres/clipsync
+      CLIPSYNC_SERVER_SECRET_KEY: change-me-use-env-or-env-file
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  clipsync_pgdata:
