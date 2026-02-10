@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1a1b2e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>ClipSync</title>
+  <style>
+    :root {
+      --bg: #1a1b2e;
+      --surface: #16213e;
+      --accent: #0f3460;
+      --primary: #e94560;
+      --text: #eaeaea;
+      --text-muted: #a2a2a2;
+      --safe-top: env(safe-area-inset-top, 0);
+      --safe-bottom: env(safe-area-inset-bottom, 0);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .screen {
+      display: none;
+      flex-direction: column;
+      min-height: 100dvh;
+      padding: 12px;
+    }
+    .screen.active { display: flex; }
+    header {
+      padding: 12px 0 16px;
+      border-bottom: 1px solid var(--accent);
+      margin-bottom: 16px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      font-weight: 600;
+      color: var(--primary);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      min-height: 48px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn:active { opacity: 0.85; }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      width: 100%;
+    }
+    .btn-secondary {
+      background: var(--accent);
+      color: var(--text);
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+    input {
+      width: 100%;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 16px;
+    }
+    input::placeholder { color: var(--text-muted); }
+    input:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+    .form { max-width: 360px; margin: 0 auto; width: 100%; }
+    .error {
+      color: var(--primary);
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+      min-height: 20px;
+    }
+    .clips-list {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .clip-card {
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      border-left: 4px solid var(--accent);
+      cursor: pointer;
+      transition: transform 0.05s;
+    }
+    .clip-card:active { transform: scale(0.99); }
+    .clip-card.pinned { border-left-color: var(--primary); }
+    .clip-preview {
+      font-size: 0.95rem;
+      line-height: 1.4;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0;
+      max-height: 4.5em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+    }
+    .clip-meta {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .clip-type { text-transform: uppercase; }
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+      padding: 0;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.2s, visibility 0.2s;
+    }
+    .modal-overlay.open {
+      opacity: 1;
+      visibility: visible;
+    }
+    .modal {
+      background: var(--surface);
+      border-radius: 20px 20px 0 0;
+      width: 100%;
+      max-height: 85dvh;
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+      padding-bottom: calc(20px + var(--safe-bottom));
+      transform: translateY(100%);
+      transition: transform 0.3s ease-out;
+    }
+    .modal-overlay.open .modal { transform: translateY(0); }
+    .modal-content {
+      flex: 1;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 1rem;
+      line-height: 1.5;
+      margin: 16px 0;
+      -webkit-overflow-scrolling: touch;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .modal-actions .btn { flex: 1; min-width: 120px; }
+    .empty-state {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 40px 20px;
+    }
+    .empty-state p { margin: 0 0 8px; }
+    .header-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .loading { text-align: center; color: var(--text-muted); padding: 24px; }
+    @media (min-width: 600px) {
+      .modal { max-width: 480px; margin: 0 auto; border-radius: 20px; max-height: 80dvh; }
+      .modal-overlay { align-items: center; }
+    }
+  </style>
+</head>
+<body>
+  <div id="screen-login" class="screen active">
+    <header>
+      <h1>ClipSync</h1>
+      <p style="margin: 8px 0 0; color: var(--text-muted); font-size: 0.9rem;">Войдите, чтобы видеть синхронизированные клипы</p>
+    </header>
+    <div class="form">
+      <div class="error" id="login-error"></div>
+      <input type="email" id="email" placeholder="Email" autocomplete="email" inputmode="email">
+      <input type="password" id="password" placeholder="Пароль" autocomplete="current-password">
+      <button class="btn btn-primary" id="btn-login">Войти</button>
+    </div>
+  </div>
+
+  <div id="screen-clips" class="screen">
+    <header>
+      <div class="header-actions">
+        <h1>Клипы</h1>
+        <button class="btn btn-ghost" id="btn-logout">Выйти</button>
+      </div>
+    </header>
+    <div class="clips-list" id="clips-list"></div>
+  </div>
+
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <div class="modal-content" id="modal-content"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="btn-copy">Копировать</button>
+        <button class="btn btn-secondary" id="btn-share" style="display:none">Поделиться</button>
+        <button class="btn btn-primary" id="btn-close-modal">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = '';
+    function getToken() { return sessionStorage.getItem('clipsync_token'); }
+    function setToken(t) { sessionStorage.setItem('clipsync_token', t); }
+    function clearToken() { sessionStorage.removeItem('clipsync_token'); }
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function showError(el, msg) {
+      const e = document.getElementById(el);
+      e.textContent = msg || '';
+    }
+
+    async function login() {
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      showError('login-error', '');
+      if (!email || !password) {
+        showError('login-error', 'Введите email и пароль');
+        return;
+      }
+      try {
+        const r = await fetch(API + '/api/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        if (!r.ok) {
+          const d = await r.json().catch(() => ({}));
+          showError('login-error', d.detail === 'Invalid credentials' ? 'Неверный email или пароль' : (d.detail || 'Ошибка входа'));
+          return;
+        }
+        const data = await r.json();
+        setToken(data.access_token);
+        showScreen('screen-clips');
+        loadClips();
+      } catch (err) {
+        showError('login-error', 'Нет связи с сервером');
+      }
+    }
+
+    async function loadClips() {
+      const list = document.getElementById('clips-list');
+      list.innerHTML = '<div class="loading">Загрузка…</div>';
+      try {
+        const r = await fetch(API + '/api/clips?limit=200', {
+          headers: { 'Authorization': 'Bearer ' + getToken() }
+        });
+        if (r.status === 401) { clearToken(); showScreen('screen-login'); return; }
+        if (!r.ok) { list.innerHTML = '<div class="empty-state"><p>Ошибка загрузки</p></div>'; return; }
+        const clips = await r.json();
+        if (clips.length === 0) {
+          list.innerHTML = '<div class="empty-state"><p>Пока нет клипов</p><p>Копируйте на компьютере с ClipSync — они появятся здесь</p></div>';
+          return;
+        }
+        window._clipPreviews = {};
+        list.innerHTML = clips.map(c => {
+          window._clipPreviews[c.id] = c.content_preview || '';
+          const date = new Date(c.updated_at).toLocaleString('ru');
+          const preview = (c.content_preview || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          return `<div class="clip-card ${c.pinned ? 'pinned' : ''}" data-id="${c.id}">
+            <p class="clip-preview">${preview || '(без превью)'}</p>
+            <div class="clip-meta"><span class="clip-type">${c.content_type}</span><span>${date}</span></div>
+          </div>`;
+        }).join('');
+        list.querySelectorAll('.clip-card').forEach(el => {
+          el.addEventListener('click', () => openModal(window._clipPreviews[el.dataset.id] || ''));
+        });
+      } catch (err) {
+        list.innerHTML = '<div class="empty-state"><p>Нет связи с сервером</p></div>';
+      }
+    }
+
+    let currentPreview = '';
+    function openModal(preview) {
+      currentPreview = typeof preview === 'string' ? preview : '';
+      document.getElementById('modal-content').textContent = currentPreview || '(нет текста)';
+      document.getElementById('modal').classList.add('open');
+      var shareBtn = document.getElementById('btn-share');
+      shareBtn.style.display = (navigator.share && currentPreview) ? '' : 'none';
+    }
+
+    function closeModal() {
+      document.getElementById('modal').classList.remove('open');
+    }
+
+    async function copyPreview() {
+      if (!currentPreview) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(currentPreview);
+          alert('Скопировано в буфер обмена');
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = currentPreview;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          alert('Скопировано');
+        }
+      } catch (e) {
+        document.getElementById('modal-content').select && document.getElementById('modal-content').select();
+        alert('Выделите текст и скопируйте вручную');
+      }
+      closeModal();
+    }
+
+    document.getElementById('btn-login').addEventListener('click', login);
+    document.getElementById('password').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+    document.getElementById('btn-logout').addEventListener('click', () => { clearToken(); showScreen('screen-login'); });
+    async function sharePreview() {
+      if (!currentPreview || !navigator.share) return;
+      try {
+        await navigator.share({
+          title: 'ClipSync',
+          text: currentPreview
+        });
+        closeModal();
+      } catch (e) { if (e.name !== 'AbortError') alert('Ошибка: ' + e.message); }
+    }
+    document.getElementById('btn-close-modal').addEventListener('click', closeModal);
+    document.getElementById('btn-copy').addEventListener('click', copyPreview);
+    document.getElementById('btn-share').addEventListener('click', sharePreview);
+    document.getElementById('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+
+    if (getToken()) {
+      showScreen('screen-clips');
+      loadClips();
+    }
+  </script>
+</body>
+</html>

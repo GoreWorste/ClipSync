@@ -2,8 +2,11 @@
 
 from contextlib import asynccontextmanager
 
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 
 from server.config import ServerSettings
 from server.database import init_db
@@ -44,6 +47,13 @@ app.include_router(router, prefix="/api", tags=["api"])
 app.include_router(ws_router, tags=["websocket"])
 
 
+# Статика для мобильного веб-приложения (iOS / Android)
+_static_dir = Path(__file__).resolve().parent / "static"
+if _static_dir.is_dir():
+    from fastapi.staticfiles import StaticFiles
+    app.mount("/static", StaticFiles(directory=_static_dir), name="static")
+
+
 @app.get("/")
 async def root():
     """Корневая страница — подсказка для доступа с браузера/телефона."""
@@ -51,8 +61,18 @@ async def root():
         "service": "ClipSync Sync API",
         "docs": "/docs",
         "health": "/health",
-        "hint": "Откройте /docs для Swagger или /health для проверки.",
+        "app": "/app",
+        "hint": "С телефона откройте /app для мобильного интерфейса. /docs — Swagger, /health — проверка.",
     }
+
+
+@app.get("/app")
+async def mobile_app():
+    """Мобильное веб-приложение: просмотр и копирование клипов на iOS/Android."""
+    index_path = _static_dir / "index.html"
+    if not index_path.is_file():
+        return {"detail": "Mobile app not installed"}
+    return FileResponse(index_path)
 
 
 @app.get("/health")
